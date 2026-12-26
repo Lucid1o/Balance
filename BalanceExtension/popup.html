@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <style>
+    body {
+      width: 260px;
+      margin: 0;
+      padding: 14px;
+      font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif;
+      background: #1c1c1e;
+      color: #f5f5f7;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .title { font-size: 14px; font-weight: 600; }
+    .pill {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 10px;
+      background: rgba(10, 132, 255, 0.2);
+      color: #64b2ff;
+    }
+    .pill.off {
+      background: rgba(255, 255, 255, 0.12);
+      color: #aeaeb2;
+    }
+    .tab {
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-bottom: 6px;
+      font-size: 12px;
+    }
+    .tab-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .tab-title {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .pct { color: #64b2ff; font-weight: 600; }
+    .empty { font-size: 12px; color: #8e8e93; }
+    .warn { color: #ff9f0a; font-size: 11px; margin-top: 2px; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="title">Balance</div>
+    <div id="status" class="pill off">Checking…</div>
+  </div>
+  <div id="tabs"></div>
+  <script src="popup.js"></script>
+</body>
+</html>

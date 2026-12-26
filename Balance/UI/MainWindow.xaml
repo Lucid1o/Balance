@@ -1,0 +1,522 @@
+<Window x:Class="Balance.UI.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="clr-namespace:Balance.UI"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        Title="Balance"
+        Width="380"
+        Height="600"
+        ResizeMode="NoResize"
+        WindowStyle="None"
+        Background="Transparent"
+        FontFamily="{StaticResource BalanceFont}"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        WindowStartupLocation="CenterScreen"
+        Closing="Window_Closing"
+        SourceInitialized="Window_SourceInitialized">
+
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="0"
+                            ResizeBorderThickness="0"
+                            GlassFrameThickness="-1"
+                            CornerRadius="0"
+                            UseAeroCaptionButtons="False"/>
+    </shell:WindowChrome.WindowChrome>
+
+    <Window.Resources>
+        <ui:NullToVisibilityConverter x:Key="NullToVis"/>
+        <ui:NullToVisibilityConverter x:Key="NotNullToVis" Invert="True"/>
+        <ui:BoolToVisibilityConverter x:Key="BoolToVis"/>
+        <ui:BoolToVisibilityConverter x:Key="InvBoolToVis" Invert="True"/>
+        <ui:LevelToWidthConverter x:Key="LevelToWidth"/>
+    </Window.Resources>
+
+    <!-- Main translucent surface (rounded cleanly with native Win11 DWM shadow & acrylic glass) -->
+    <Border x:Name="RootSurface"
+            Background="{DynamicResource WindowTintBrush}"
+            BorderBrush="{DynamicResource WindowBorderBrush}"
+            BorderThickness="1"
+            FocusVisualStyle="{x:Null}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="32"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- Subtle Draggable Top Chrome Bar -->
+            <Grid Grid.Row="0"
+                  Background="Transparent"
+                  MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                <StackPanel Orientation="Horizontal"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center"
+                            Margin="0,0,8,0">
+                    <Button Style="{StaticResource ChromeIconButtonStyle}"
+                            ToolTip="Hide to system tray"
+                            AutomationProperties.Name="Hide to system tray"
+                            Click="MinimizeToTray_Click">
+                        <Path Data="M 0,4 L 10,4"
+                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                              StrokeThickness="1.35"
+                              StrokeStartLineCap="Round"
+                              StrokeEndLineCap="Round"/>
+                    </Button>
+                    <Button Style="{StaticResource ChromeIconButtonStyle}"
+                            ToolTip="Quit and restore volumes"
+                            AutomationProperties.Name="Quit Balance and restore volumes"
+                            Click="Close_Click"
+                            Margin="4,0,0,0">
+                        <Path Data="M 0,0 L 9,9 M 9,0 L 0,9"
+                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                              StrokeThickness="1.35"
+                              StrokeStartLineCap="Round"
+                              StrokeEndLineCap="Round"/>
+                    </Button>
+                </StackPanel>
+            </Grid>
+
+            <!-- Top Header: App Name & Large On/Off Switch (8 px grid) -->
+            <Grid Grid.Row="1"
+                  Margin="24,0,24,16"
+                  Background="Transparent"
+                  MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Width="32" Height="32"
+                            CornerRadius="9"
+                            Background="{DynamicResource AccentSubtleBrush}"
+                            Margin="0,0,12,0">
+                        <Grid Width="16" Height="16" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Border Width="5" Height="14" CornerRadius="2.5"
+                                    Background="{DynamicResource AccentBrush}"
+                                    HorizontalAlignment="Left" VerticalAlignment="Bottom"/>
+                            <Border Width="5" Height="9" CornerRadius="2.5"
+                                    Background="{DynamicResource AccentBrush}"
+                                    Opacity="0.65"
+                                    HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
+                        </Grid>
+                    </Border>
+
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Balance"
+                                   FontFamily="{StaticResource BalanceDisplayFont}"
+                                   FontSize="20"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"
+                                   LineHeight="24"/>
+                        <TextBlock x:Name="StatusText"
+                                   Text="Active · Swap: Ctrl+Alt+B"
+                                   FontSize="11"
+                                   Foreground="{DynamicResource TextTertiaryBrush}"
+                                   Margin="0,1,0,0"/>
+                    </StackPanel>
+                </StackPanel>
+
+                <ToggleButton x:Name="MasterSwitch"
+                              Grid.Column="1"
+                              Style="{StaticResource LargeSwitchStyle}"
+                              FocusVisualStyle="{x:Null}"
+                              VerticalAlignment="Center"
+                              AutomationProperties.Name="Turn automatic audio ducking on or off"
+                              Click="MasterSwitch_Click"/>
+            </Grid>
+
+            <!-- Middle Area: App/Tab Cards + Friendly Empty State -->
+            <Grid Grid.Row="2" Margin="16,0,16,0">
+                <!-- Friendly Empty State -->
+                <StackPanel x:Name="EmptyState"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Margin="24,0"
+                            Visibility="Visible">
+                    <Border Width="56" Height="56"
+                            CornerRadius="28"
+                            Background="{DynamicResource BadgeSurfaceBrush}"
+                            HorizontalAlignment="Center"
+                            Margin="0,0,0,16">
+                        <Grid Width="22" Height="18" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Border Width="4" Height="10" CornerRadius="2"
+                                    Background="{DynamicResource TextTertiaryBrush}"
+                                    HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                            <Border Width="4" Height="18" CornerRadius="2"
+                                    Background="{DynamicResource AccentBrush}"
+                                    HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.85"/>
+                            <Border Width="4" Height="12" CornerRadius="2"
+                                    Background="{DynamicResource TextTertiaryBrush}"
+                                    HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        </Grid>
+                    </Border>
+
+                    <TextBlock Text="Play something to get started."
+                               FontFamily="{StaticResource BalanceDisplayFont}"
+                               FontSize="15"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextPrimaryBrush}"
+                               HorizontalAlignment="Center"
+                               TextAlignment="Center"/>
+                    <TextBlock Text="Any app playing sound appears here automatically. Everything stays on your PC."
+                               FontSize="12"
+                               Foreground="{DynamicResource TextTertiaryBrush}"
+                               HorizontalAlignment="Center"
+                               TextAlignment="Center"
+                               TextWrapping="Wrap"
+                               Margin="0,8,0,0"
+                               LineHeight="18"/>
+                </StackPanel>
+
+                <!-- App Cards List -->
+                <ScrollViewer x:Name="AppsScroll"
+                              VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled"
+                              FocusVisualStyle="{x:Null}"
+                              Visibility="Collapsed"
+                              Padding="0,0,0,8">
+                    <ScrollViewer.Resources>
+                        <Style TargetType="ScrollBar" BasedOn="{StaticResource SlimScrollBarStyle}"/>
+                    </ScrollViewer.Resources>
+
+                    <StackPanel>
+                        <!-- Mode / hint row + Back to Auto button -->
+                        <Grid Margin="8,0,4,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="ModeHintText"
+                                       Text="AUTO · DRAG TO PIN MAIN"
+                                       FontSize="10"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextTertiaryBrush}"
+                                       VerticalAlignment="Center"/>
+                            <Button x:Name="BackToAutoButton"
+                                    Grid.Column="1"
+                                    Content="Back to Auto"
+                                    Style="{StaticResource SubtlePillButtonStyle}"
+                                    Visibility="Collapsed"
+                                    Padding="8,2.5"
+                                    FontSize="10.5"
+                                    Click="BackToAuto_Click"
+                                    AutomationProperties.Name="Return to automatic main source selection"/>
+                        </Grid>
+
+                        <ItemsControl x:Name="AppsList"
+                                      AllowDrop="True"
+                                      FocusVisualStyle="{x:Null}"
+                                      DragOver="AppsList_DragOver"
+                                      Drop="AppsList_Drop">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,0,0,8">
+                                        <!-- Drop indicator ABOVE -->
+                                        <Border Height="2"
+                                                CornerRadius="1"
+                                                Background="{DynamicResource AccentBrush}"
+                                                VerticalAlignment="Top"
+                                                Margin="12,-5,12,0"
+                                                Visibility="{Binding IsDragTargetAbove, Converter={StaticResource BoolToVis}}"/>
+
+                                        <!-- Drop indicator BELOW -->
+                                        <Border Height="2"
+                                                CornerRadius="1"
+                                                Background="{DynamicResource AccentBrush}"
+                                                VerticalAlignment="Bottom"
+                                                Margin="12,0,12,-5"
+                                                Visibility="{Binding IsDragTargetBelow, Converter={StaticResource BoolToVis}}"/>
+
+                                        <!-- APP / TAB CARD (no dotted outline) -->
+                                        <Border x:Name="AppCard"
+                                                Background="{DynamicResource CardSurfaceBrush}"
+                                                BorderBrush="{DynamicResource CardBorderBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="14"
+                                                Padding="12"
+                                                Cursor="SizeNS"
+                                                Focusable="True"
+                                                FocusVisualStyle="{x:Null}"
+                                                ToolTip="{Binding CaptureModeTooltip}"
+                                                AutomationProperties.Name="{Binding DisplayName}"
+                                                PreviewMouseLeftButtonDown="AppCard_PreviewMouseLeftButtonDown"
+                                                PreviewMouseMove="AppCard_PreviewMouseMove"
+                                                KeyDown="AppCard_KeyDown">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+
+                                                <!-- App Icon -->
+                                                <Border Width="38" Height="38"
+                                                        CornerRadius="10"
+                                                        Background="{DynamicResource BadgeSurfaceBrush}"
+                                                        Margin="0,0,12,0"
+                                                        VerticalAlignment="Center">
+                                                    <Grid>
+                                                        <Image Source="{Binding Icon}"
+                                                               Width="24" Height="24"
+                                                               RenderOptions.BitmapScalingMode="HighQuality"
+                                                               HorizontalAlignment="Center"
+                                                               VerticalAlignment="Center"
+                                                               Visibility="{Binding Icon, Converter={StaticResource NotNullToVis}}"/>
+                                                        <TextBlock Text="{Binding Initial}"
+                                                                   FontSize="15" FontWeight="SemiBold"
+                                                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                   Visibility="{Binding Icon, Converter={StaticResource NullToVis}}"/>
+                                                    </Grid>
+                                                </Border>
+
+                                                <!-- App Info + Short Reason + Live Meter -->
+                                                <Grid Grid.Column="1" VerticalAlignment="Center">
+                                                    <Grid.RowDefinitions>
+                                                        <RowDefinition Height="Auto"/>
+                                                        <RowDefinition Height="Auto"/>
+                                                        <RowDefinition Height="Auto"/>
+                                                    </Grid.RowDefinitions>
+
+                                                    <!-- Row 1: Name + Ducked/Main Pill + Clickable Sound/Type Badge -->
+                                                    <Grid Grid.Row="0" Margin="0,0,0,2">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                        </Grid.ColumnDefinitions>
+
+                                                        <TextBlock Text="{Binding DisplayName}"
+                                                                   FontSize="13.5"
+                                                                   FontWeight="SemiBold"
+                                                                   Foreground="{DynamicResource TextPrimaryBrush}"
+                                                                   TextTrimming="CharacterEllipsis"
+                                                                   VerticalAlignment="Center"
+                                                                   Margin="0,0,8,0"/>
+
+                                                        <!-- Ducked pill badge (smooth 200 ms opacity animation) -->
+                                                        <Border x:Name="DuckedPill"
+                                                                Grid.Column="1"
+                                                                Background="{DynamicResource DuckedBadgeBrush}"
+                                                                CornerRadius="8"
+                                                                Padding="7,2.5"
+                                                                Margin="0,0,6,0"
+                                                                VerticalAlignment="Center"
+                                                                ToolTip="{Binding DuckedTooltip}"
+                                                                Opacity="0"
+                                                                IsHitTestVisible="{Binding IsDucked}">
+                                                            <TextBlock Text="Ducked"
+                                                                       FontSize="10.5"
+                                                                       FontWeight="SemiBold"
+                                                                       Foreground="{DynamicResource DuckedBadgeTextBrush}"/>
+                                                        </Border>
+
+                                                        <!-- Clickable Sound / Category Badge -->
+                                                        <Button Grid.Column="2"
+                                                                Style="{StaticResource CategoryPillButtonStyle}"
+                                                                FocusVisualStyle="{x:Null}"
+                                                                Content="{Binding BadgeText}"
+                                                                Click="CategoryBadge_Click"
+                                                                ToolTip="Click to override type or return to Auto"
+                                                                AutomationProperties.Name="Change source type"/>
+                                                    </Grid>
+
+                                                    <!-- Row 2: Short honest reason line + one-click "This is music / This is video" -->
+                                                    <Grid Grid.Row="1" Margin="0,0,0,7">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                        </Grid.ColumnDefinitions>
+
+                                                        <TextBlock x:Name="ReasonLine"
+                                                                   Text="{Binding ReasonText}"
+                                                                   FontSize="11"
+                                                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                                                   TextTrimming="CharacterEllipsis"
+                                                                   VerticalAlignment="Center"
+                                                                   Margin="0,0,6,0"/>
+
+                                                        <Button Grid.Column="1"
+                                                                Content="{Binding QuickToggleLabel}"
+                                                                Tag="{Binding QuickToggleTarget}"
+                                                                Click="QuickToggleVideoMusic_Click"
+                                                                Cursor="Hand"
+                                                                FocusVisualStyle="{x:Null}"
+                                                                FontSize="10"
+                                                                FontWeight="Medium"
+                                                                Foreground="{DynamicResource AccentBrush}"
+                                                                Background="Transparent"
+                                                                BorderThickness="0"
+                                                                Padding="2,0"
+                                                                VerticalAlignment="Center"
+                                                                ToolTip="Remember this choice for this tab title or app"
+                                                                AutomationProperties.Name="{Binding QuickToggleLabel}">
+                                                            <Button.Template>
+                                                                <ControlTemplate TargetType="Button">
+                                                                    <Border Background="Transparent" Padding="{TemplateBinding Padding}">
+                                                                        <ContentPresenter x:Name="Cp" Opacity="0.82"/>
+                                                                    </Border>
+                                                                    <ControlTemplate.Triggers>
+                                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                                            <Setter TargetName="Cp" Property="Opacity" Value="1"/>
+                                                                        </Trigger>
+                                                                    </ControlTemplate.Triggers>
+                                                                </ControlTemplate>
+                                                            </Button.Template>
+                                                        </Button>
+                                                    </Grid>
+
+                                                    <!-- Row 3: Live Volume-Corrected Level Meter -->
+                                                    <Grid Grid.Row="2" x:Name="MeterTrack" Height="5">
+                                                        <Border Background="{DynamicResource MeterTrackBrush}"
+                                                                CornerRadius="2.5"/>
+                                                        <Border x:Name="MeterFill"
+                                                                HorizontalAlignment="Left"
+                                                                Background="{DynamicResource AccentBrush}"
+                                                                CornerRadius="2.5"
+                                                                Opacity="0.9">
+                                                            <Border.Width>
+                                                                <MultiBinding Converter="{StaticResource LevelToWidth}">
+                                                                    <Binding Path="Level"/>
+                                                                    <Binding Path="ActualWidth" ElementName="MeterTrack"/>
+                                                                </MultiBinding>
+                                                            </Border.Width>
+                                                        </Border>
+                                                    </Grid>
+                                                </Grid>
+                                            </Grid>
+                                        </Border>
+                                    </Grid>
+
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding IsDucked}" Value="True">
+                                            <DataTrigger.EnterActions>
+                                                <BeginStoryboard>
+                                                    <Storyboard>
+                                                        <DoubleAnimation Storyboard.TargetName="DuckedPill"
+                                                                         Storyboard.TargetProperty="Opacity"
+                                                                         To="1" Duration="0:0:0.2">
+                                                            <DoubleAnimation.EasingFunction>
+                                                                <CubicEase EasingMode="EaseOut"/>
+                                                            </DoubleAnimation.EasingFunction>
+                                                        </DoubleAnimation>
+                                                    </Storyboard>
+                                                </BeginStoryboard>
+                                            </DataTrigger.EnterActions>
+                                            <DataTrigger.ExitActions>
+                                                <BeginStoryboard>
+                                                    <Storyboard>
+                                                        <DoubleAnimation Storyboard.TargetName="DuckedPill"
+                                                                         Storyboard.TargetProperty="Opacity"
+                                                                         To="0" Duration="0:0:0.2">
+                                                            <DoubleAnimation.EasingFunction>
+                                                                <CubicEase EasingMode="EaseOut"/>
+                                                            </DoubleAnimation.EasingFunction>
+                                                        </DoubleAnimation>
+                                                    </Storyboard>
+                                                </BeginStoryboard>
+                                            </DataTrigger.ExitActions>
+                                            <Setter TargetName="MeterFill" Property="Opacity" Value="0.45"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsMain}" Value="True">
+                                            <Setter TargetName="AppCard" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsUncontrollable}" Value="True">
+                                            <Setter TargetName="ReasonLine" Property="Foreground" Value="{DynamicResource WarningTextBrush}"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsMuted}" Value="True">
+                                            <Setter TargetName="AppCard" Property="Opacity" Value="0.58"/>
+                                        </DataTrigger>
+                                        <Trigger SourceName="AppCard" Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="AppCard" Property="Background" Value="{DynamicResource CardHoverBrush}"/>
+                                        </Trigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+
+            <!-- Bottom Section: Background Level Slider, Presets & Pause Balance Button -->
+            <Border Grid.Row="3"
+                    BorderBrush="{DynamicResource DividerBrush}"
+                    BorderThickness="0,1,0,0"
+                    Padding="24,14,24,20">
+                <StackPanel>
+                    <!-- Label + live percentage -->
+                    <Grid Margin="0,0,0,8">
+                        <TextBlock Text="Background level"
+                                   FontSize="13"
+                                   FontWeight="Medium"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"
+                                   VerticalAlignment="Center"/>
+                        <TextBlock x:Name="LevelPercentText"
+                                   Text="30%"
+                                   FontSize="13"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource AccentBrush}"
+                                   HorizontalAlignment="Right"
+                                   VerticalAlignment="Center"/>
+                    </Grid>
+
+                    <!-- Slider (10% - 80%) -->
+                    <Slider x:Name="BackgroundSlider"
+                            Style="{StaticResource BalanceSliderStyle}"
+                            FocusVisualStyle="{x:Null}"
+                            Minimum="10"
+                            Maximum="80"
+                            Value="30"
+                            SmallChange="1"
+                            LargeChange="5"
+                            IsSnapToTickEnabled="True"
+                            TickFrequency="1"
+                            Margin="0,0,0,12"
+                            AutomationProperties.Name="Background level percentage"
+                            ValueChanged="BackgroundSlider_ValueChanged"/>
+
+                    <!-- Segmented Presets: Gaming / Movie / Focus -->
+                    <Border Background="{DynamicResource SegmentTrackBrush}"
+                            CornerRadius="10"
+                            Padding="3"
+                            Margin="0,0,0,12">
+                        <UniformGrid Columns="3">
+                            <RadioButton x:Name="PresetGaming"
+                                         Content="Gaming"
+                                         GroupName="Presets"
+                                         Style="{StaticResource PresetSegmentStyle}"
+                                         FocusVisualStyle="{x:Null}"
+                                         AutomationProperties.Name="Gaming preset"
+                                         Checked="Preset_Checked"/>
+                            <RadioButton x:Name="PresetMovie"
+                                         Content="Movie"
+                                         GroupName="Presets"
+                                         Style="{StaticResource PresetSegmentStyle}"
+                                         FocusVisualStyle="{x:Null}"
+                                         AutomationProperties.Name="Movie preset"
+                                         Checked="Preset_Checked"/>
+                            <RadioButton x:Name="PresetFocus"
+                                         Content="Focus"
+                                         GroupName="Presets"
+                                         Style="{StaticResource PresetSegmentStyle}"
+                                         FocusVisualStyle="{x:Null}"
+                                         AutomationProperties.Name="Focus preset"
+                                         Checked="Preset_Checked"/>
+                        </UniformGrid>
+                    </Border>
+
+                    <!-- Dedicated Pause Balance / Resume Balance Button -->
+                    <Button x:Name="PauseButton"
+                            Content="Pause Balance"
+                            Style="{StaticResource SubtlePillButtonStyle}"
+                            Height="30"
+                            FontSize="12"
+                            Click="PauseButton_Click"
+                            AutomationProperties.Name="Pause or resume Balance"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Border>
+</Window>
