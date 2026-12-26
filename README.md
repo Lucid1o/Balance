@@ -34,13 +34,18 @@ Balance watches the audio sources on your PC, picks the one that matters most an
 
 ## 🧠 How it works
 
-```mermaid
-flowchart LR
-    A[Windows app audio] --> C[Balance engine]
-    B[Browser extension] -->|127.0.0.1:47291| C
-    C --> D[YAMNet sound detection]
-    D --> E[Priority decision]
-    E --> F[Smooth volume changes]
+```text
+Windows app audio ───────────────┐
+                                 ├──► Balance engine
+Browser extension (127.0.0.1) ───┘          │
+                                            ▼
+                                  YAMNet sound detection
+                                            │
+                                            ▼
+                                    Priority decision
+                                            │
+                                            ▼
+                                  Smooth volume changes
 ```
 
 ## 🚀 Quick start
